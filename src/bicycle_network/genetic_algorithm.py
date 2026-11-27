@@ -57,31 +57,33 @@ def run(
     gens[0] = pop
     i = 1
     # assert id(pop) == id(start_pop)  # fails
-    pbar = tqdm(desc="GA iterations:", total=iterations)
-    while i <= iterations:  # or until some other convergence criteria
-        if elitism:
-            elites = _find_best_networks(pop, n_elites, budget)
-            children = _reproduction(pop, n - n_elites, tournament_size, budget, rng)
-        else:
-            elites = []
-            children = _reproduction(pop, n, tournament_size, budget, rng)
-        assert id(children) != id(pop)
-        mutated = _mutation(children, neighbours, grid, rng, mutation_probability)
-        assert id(mutated) != id(children)
-        evaluated = _evaluation(
-            mutated,
-            euclidean_distances,
-            demand_matrix,
-            demand_weight,
-            directness_weight,
-        )
-        assert id(evaluated) != id(mutated)
-        pop = dict(enumerate(elites + list(evaluated.values())))
-        gens[i] = pop
-        assert id(pop) != id(start_pop)
-        i = i + 1
-        pbar.update(1)
-    run: Result = {
+    with tqdm(desc="GA iterations:", total=iterations) as pbar:
+        while i <= iterations:  # or until some other convergence criteria
+            if elitism:
+                elites = _find_best_networks(pop, n_elites, budget)
+                children = _reproduction(
+                    pop, n - n_elites, tournament_size, budget, rng
+                )
+            else:
+                elites = []
+                children = _reproduction(pop, n, tournament_size, budget, rng)
+            assert id(children) != id(pop)
+            mutated = _mutation(children, neighbours, grid, rng, mutation_probability)
+            assert id(mutated) != id(children)
+            evaluated = _evaluation(
+                mutated,
+                euclidean_distances,
+                demand_matrix,
+                demand_weight,
+                directness_weight,
+            )
+            assert id(evaluated) != id(mutated)
+            pop = dict(enumerate(elites + list(evaluated.values())))
+            gens[i] = pop
+            assert id(pop) != id(start_pop)
+            i = i + 1
+            pbar.update(1)
+    result: Result = {
         "iterations": iterations,
         "budget": budget,
         "elitism": elitism,
@@ -92,7 +94,7 @@ def run(
         "directness_weight": directness_weight,
         "generations": gens,
     }
-    return run
+    return result
 
 
 def _find_best_networks(pop: Population, n_elites: int, budget: int) -> List[Network]:
