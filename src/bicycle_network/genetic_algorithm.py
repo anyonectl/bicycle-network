@@ -6,6 +6,7 @@ import bicycle_network.demand as dmnd
 import bicycle_network.graph
 import networkx as nx
 from networkx.classes.graph import Graph
+from tqdm import tqdm
 import copy
 
 type Population = dict[int, Network]
@@ -56,6 +57,7 @@ def run(
     gens[0] = pop
     i = 1
     # assert id(pop) == id(start_pop)  # fails
+    pbar = tqdm(desc="GA iterations:", total=iterations)
     while i <= iterations:  # or until some other convergence criteria
         if elitism:
             elites = _find_best_networks(pop, n_elites, budget)
@@ -78,6 +80,7 @@ def run(
         gens[i] = pop
         assert id(pop) != id(start_pop)
         i = i + 1
+        pbar.update(1)
     run: Result = {
         "iterations": iterations,
         "budget": budget,
@@ -601,6 +604,10 @@ def network_to_jsonable(nw: Network) -> dict:
         "directness": float(nw["directness"]),
         "graph": nx.node_link_data(nw["graph"], edges="edges"),
     }
+
+
+def pop_to_jsonable(pop: Population) -> dict:
+    return {str(nw_id): network_to_jsonable(nw) for nw_id, nw in pop.items()}
 
 
 def generations_to_jsonable(gens: Dict[int, Population]) -> dict:

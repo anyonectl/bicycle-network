@@ -478,7 +478,7 @@ def progress(result, budget=None, save=False, output_path="../results/plots/"):
         ax.spines[["top", "right"]].set_visible(False)
 
     axes[0].legend(frameon=False, loc="upper center", ncol=2)
-    for ax in axes[1]:
+    for ax in axes[1:]:
         ax.set_xlabel("Generation")
     fig.suptitle("Distribution of values across GA generations")
     fig.tight_layout()

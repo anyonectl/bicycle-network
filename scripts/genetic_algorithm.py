@@ -32,7 +32,7 @@ RNG: np.random.Generator = np.random.default_rng(seed=SEED)
 ROOT = "../"
 PLOT_PATH = ROOT + "results/plots/"
 DATA_PATH = ROOT + "results/network-data/"
-INITIAL_POP_FILE = f"{DATA_PATH}start_population.json"
+INITIAL_POP_FILE = f"{DATA_PATH}start_population_medium.json"
 DEMAND_MATRIX_FILE = f"{DATA_PATH}demand_matrix.geojson"
 GRID_FILE = f"{DATA_PATH}grid.geojson"
 SEED_POINTS_FILE = f"{DATA_PATH}seed_points.geojson"
@@ -58,8 +58,8 @@ start_pop = ga.convert_start_json_to_pop(data)
 # ## Run GA
 
 # %%
-iterations = 100
-tournament_size = 3
+iterations = 500
+tournament_size = 10
 elitism = True
 n_elites = 2
 mutation_probability = 0.3
@@ -97,6 +97,6 @@ print(f"Max edges: {max_edges}")
 # ## Save generations as JSON
 
 # %%
-filename = "ga_result"
+filename = "ga_result_medium"
 with open(f"{DATA_PATH}{filename}.json", "w") as json_file:
     json.dump(ga.ga_run_to_jsonable(result), json_file, indent=4)

@@ -28,7 +28,7 @@ import geopandas as gpd
 ROOT = "../results/"
 PLOT_PATH = ROOT + "plots/"
 DATA_PATH = ROOT + "network-data/"
-GEN_FILE = f"{DATA_PATH}ga_result.json"
+GEN_FILE = f"{DATA_PATH}ga_result_medium.json"
 GRID_FILE = f"{DATA_PATH}grid.geojson"
 SEED_POINTS_FILE = f"{DATA_PATH}seed_points.geojson"
 
@@ -77,21 +77,21 @@ plot.scatter(
     result,
     "fitness",
     budget,
-    save=False,
+    save=True,
     output_path=PLOT_PATH,
 )
 plot.scatter(
     result,
     "demand_coverage",
     budget,
-    save=False,
+    save=True,
     output_path=PLOT_PATH,
 )
 plot.scatter(
     result,
     "directness",
     budget,
-    save=False,
+    save=True,
     output_path=PLOT_PATH,
 )
 
@@ -102,7 +102,7 @@ plot.progress(result, budget, save=False, output_path=PLOT_PATH)
 front_networks = plot.tradeoff(
     result,
     budget,
-    save=False,
+    save=True,
     output_path=PLOT_PATH,
 )
 
@@ -120,7 +120,7 @@ plot.population(
     top_20,
     seed_points,
     grid,
-    save=False,
+    save=True,
     output_path=PLOT_PATH,
     filename="top20",
     gen=-99,
@@ -132,4 +132,4 @@ plot.population(
 # %%
 filename = "top_networks"
 with open(f"{DATA_PATH}{filename}.json", "w") as json_file:
-    json.dump(ga.generations_to_jsonable(best_networks), json_file, indent=4)
+    json.dump(ga.pop_to_jsonable(best_networks), json_file, indent=4)
