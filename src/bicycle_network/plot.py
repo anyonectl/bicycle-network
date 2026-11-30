@@ -266,8 +266,8 @@ def scatter(
     sm.set_array([])
     fig.colorbar(sm, ax=ax, pad=0.02).set_label("Generation")
 
-    ax.set_xlim(0, None)
-    ax.set_ylim(0, None)
+    ax.set_xlim(0, 450)
+    ax.set_ylim(0, 1)
     ax.set_xlabel("Number of edges")
     ax.set_ylabel(ylabel)
     ax.set_title("Network performance by generation")
@@ -422,11 +422,12 @@ def tradeoff(
             zorder=5,
         )
 
+    ax.set_xlim(0, 1)
+    ax.set_ylim(0, 1)
     ax.legend(frameon=False, loc="best")
     sm = plt.cm.ScalarMappable(cmap=cmap, norm=norm)
     sm.set_array([])
     fig.colorbar(sm, ax=ax, pad=0.02).set_label("Generation (first seen)")
-
     ax.set_xlabel("Demand coverage")
     ax.set_ylabel("Directness")
     ax.set_title("Tradeoff between objectives")
