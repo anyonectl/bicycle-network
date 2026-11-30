@@ -297,6 +297,8 @@ def scatter(
 def tradeoff(
     result,
     budget,
+    pareto=True,
+    equal_fitness=True,
     save=False,
     output_path="../results/plots/",
 ):
@@ -368,56 +370,57 @@ def tradeoff(
         zorder=2,
     )
 
-    # Pareto front
     front = _pareto_front(x, y)
     front.sort(key=lambda i: x[i])  # TODO: Fix sorting
-    fx = [x[i] for i in front]
-    fy = [y[i] for i in front]
-    ax.step(
-        fx,
-        fy,
-        where="post",
-        color="black",
-        linestyle="--",
-        linewidth=0.8,
-        zorder=3,
-        label="Pareto front",
-    )
-    ax.scatter(
-        fx,
-        fy,
-        c=[first_gen[i] for i in front],
-        cmap=cmap,
-        norm=norm,
-        alpha=0.9,
-        edgecolor="black",
-        linewidth=1.0,
-        zorder=4,
-    )
+    if pareto:
+        fx = [x[i] for i in front]
+        fy = [y[i] for i in front]
+        ax.step(
+            fx,
+            fy,
+            where="post",
+            color="black",
+            linestyle="--",
+            linewidth=0.8,
+            zorder=3,
+            label="Pareto front",
+        )
+        ax.scatter(
+            fx,
+            fy,
+            c=[first_gen[i] for i in front],
+            cmap=cmap,
+            norm=norm,
+            alpha=0.9,
+            edgecolor="black",
+            linewidth=1.0,
+            zorder=4,
+        )
 
-    # Iso-fitness line through the best feasible network
     demand_weight = result["demand_weight"]
     directness_weight = result["directness_weight"]
-    score = demand_weight * np.array(x) + directness_weight * np.array(y)
-    b = int(np.argmax(score))
-    slope = -demand_weight / directness_weight if directness_weight else np.inf
-    ax.axline(
-        (x[b], y[b]),
-        slope=slope,
-        color="C3",
-        lw=0.8,
-        ls=":",
-        zorder=3,
-        label=f"Equal fitness ({score[b]:.3f})",
-    )
-    ax.scatter(
-        x[b],
-        y[b],
-        color="C3",
-        edgecolor="black",
-        linewidth=1.0,
-        zorder=5,
-    )
+    if equal_fitness:
+        # Iso-fitness line through the best feasible network
+        score = demand_weight * np.array(x) + directness_weight * np.array(y)
+        b = int(np.argmax(score))
+        slope = -demand_weight / directness_weight if directness_weight else np.inf
+        ax.axline(
+            (x[b], y[b]),
+            slope=slope,
+            color="C3",
+            lw=0.8,
+            ls=":",
+            zorder=3,
+            label=f"Equal fitness ({score[b]:.3f})",
+        )
+        ax.scatter(
+            x[b],
+            y[b],
+            color="C3",
+            edgecolor="black",
+            linewidth=1.0,
+            zorder=5,
+        )
 
     ax.legend(frameon=False, loc="best")
     sm = plt.cm.ScalarMappable(cmap=cmap, norm=norm)
