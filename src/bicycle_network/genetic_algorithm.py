@@ -367,14 +367,19 @@ def _mutate(
     assert nx.is_connected(nw["graph"])
     count = _random_choice([1, 2, 3], rng)
     for i in range(count):
-        action = _random_choice(["add", "remove", "replace", "remove_edge"], rng)
+        action = _random_choice(
+            ["add_edge", "remove_node", "replace_node", "replace_edge", "remove_edge"],
+            rng,
+        )
         match action:
-            case "add":
-                nw = _add_node(nw, neighbours, rng)
-            case "remove":
+            case "add_edge":
+                nw = _add_edge(nw, neighbours, rng)
+            case "remove_node":
                 nw = _remove_node(nw, rng)
-            case "replace":
+            case "replace_node":
                 nw = _replace_node(nw, neighbours, rng)
+            case "replace_edge":
+                nw = _replace_edge(nw, neighbours, rng)
             case "remove_edge":
                 nw = _remove_edge(nw, rng)
             case _:
@@ -447,6 +452,29 @@ def _remove_node(nw: Network, rng: np.random.Generator) -> Network:
     return _create_network(mutated_graph)
 
 
+def _add_edge(
+    nw: Network, neighbour_lookup: dict[str, set[str]], rng: np.random.Generator
+) -> Network:
+    """
+    Adds an edge that doesn't already exist in the network, AND a node if the edge
+    connects to a neighbour not already in the network.
+    """
+    graph = nw["graph"]
+    nodes = set(graph)
+    pairs = sorted(
+        (original_node, neighbour_node)
+        for original_node in nodes
+        for neighbour_node in neighbour_lookup[original_node]
+    )
+    possible_edges = [(u, v) for (u, v) in pairs if not graph.has_edge(u, v)]
+    if not possible_edges:
+        return _add_node(nw, neighbour_lookup, rng)
+    u, v = _random_choice(possible_edges, rng)
+    mutated_graph = graph.copy()
+    mutated_graph.add_edge(u, v)
+    return _create_network(mutated_graph)
+
+
 def _remove_edge(nw: Network, rng: np.random.Generator) -> Network:
     """
     Removes an edge but no nodes.
@@ -495,6 +523,14 @@ def _replace_node(
     """ """
     new_nw = _remove_node(nw, rng)
     return _add_node(new_nw, neighbours, rng)
+
+
+def _replace_edge(
+    nw: Network, neighbours: dict[str, set[str]], rng: np.random.Generator
+) -> Network:
+    """ """
+    new_nw = _remove_edge(nw, rng)
+    return _add_edge(new_nw, neighbours, rng)
 
 
 # EVALUATION HELPERS
