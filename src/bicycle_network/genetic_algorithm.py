@@ -522,7 +522,7 @@ def _replace_node(
 ) -> Network:
     """ """
     new_nw = _remove_node(nw, rng)
-    return _add_node(new_nw, neighbours, rng)
+    return _add_edge(new_nw, neighbours, rng)
 
 
 def _replace_edge(
