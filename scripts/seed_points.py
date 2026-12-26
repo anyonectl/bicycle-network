@@ -67,6 +67,12 @@ for _, row in grid.iterrows():
     )
 ax.set_axis_off()
 ax.set_title("Grid with IDs")
+fig = ax.get_figure()
+fig.savefig(
+    f"{PLOT_PATH}grid_ids.png",
+    dpi=300,
+    bbox_inches="tight",
+)
 plt.show()
 
 # %% [markdown]

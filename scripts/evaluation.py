@@ -28,7 +28,7 @@ import geopandas as gpd
 ROOT = "../results/"
 PLOT_PATH = ROOT + "plots/"
 DATA_PATH = ROOT + "network-data/"
-GEN_FILE = f"{DATA_PATH}ga_result_medium.json"
+GEN_FILE = f"{DATA_PATH}ga_result_n200_ite500_bdg250_demw05_dirw05.json"
 GRID_FILE = f"{DATA_PATH}grid.geojson"
 SEED_POINTS_FILE = f"{DATA_PATH}seed_points.geojson"
 
@@ -62,7 +62,7 @@ print(f"Number of elites: {n_elites}")
 print(f"Tournament size: {tournament_size}")
 print(f"Mutation probability: {mutation_probability}")
 print(f"Demand weight: {demand_weight}")
-print(f"Directness weight: {demand_weight}")
+print(f"Directness weight: {directness_weight}")
 
 # %% [markdown]
 # ## Plots
@@ -109,7 +109,7 @@ front_networks = plot.tradeoff(
 # %%
 sorted_fronts = sorted(
     front_networks,
-    key=lambda nw: nw[1]["demand_coverage"],
+    key=lambda nw: nw[1]["fitness"],
     reverse=True,
 )
 best_networks = dict(enumerate(item[1] for item in sorted_fronts))
@@ -130,6 +130,24 @@ plot.population(
 # ## Save top 20 as JSON
 
 # %%
-filename = "top_networks"
+dem_w_str = str(demand_weight).replace(".", "")
+dir_w_str = str(directness_weight).replace(".", "")
+filename = f"top_networks_demand_n200_ite{iterations}_bdg{budget}_demw{dem_w_str}_dirw{dir_w_str}"
 with open(f"{DATA_PATH}{filename}.json", "w") as json_file:
     json.dump(ga.pop_to_jsonable(best_networks), json_file, indent=4)
+
+# %%
+plot.metric_progress(result, save=True)
+
+# %%
+best_gen, best_nw = sorted_fronts[0]  # (first generation seen, network dict)
+
+plot.network(
+    best_nw,
+    seed_points,
+    grid,
+    save=True,
+    original_gen=best_gen,
+    output_path=PLOT_PATH,
+    filename="best_network",
+)

@@ -92,7 +92,7 @@ def generate_network(
     # Select first nodes
     for i in range(max_paths):
         # Calculate probabilities of selection a node j as first node
-        demand_sum = float(ins["total_demand"].sum())
+        demand_sum = float(ins["total_demand"].sum())  # TODO move outside of loop
         ins["probability"] = ins["total_demand"] / demand_sum
 
         # Select first node

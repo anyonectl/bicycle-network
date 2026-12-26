@@ -1,5 +1,6 @@
 from math import ceil
 from matplotlib.collections import LineCollection
+from matplotlib.lines import Line2D
 import numpy as np
 from matplotlib import pyplot as plt
 from matplotlib import colormaps as mplcm
@@ -162,6 +163,7 @@ def network(
     seed_points: gdf,
     grid: gdf,
     save=False,
+    original_gen=None,
     output_path="../results/plots/",
     filename="network",
 ):
@@ -171,6 +173,20 @@ def network(
         f"Network: {nw['fitness']:.4f} fitness, "
         f"{nw['graph'].number_of_edges()} edges"
     )
+
+    if original_gen is None:
+        ax.set_title(
+            f"{nw['graph'].number_of_edges()} edges, {nw['fitness']:.3f} fitness\n"
+            f"Demand {nw['demand_coverage']:.3f}, "
+            f"Directness {nw['directness']:.3f}"
+        )
+    else:
+        ax.set_title(
+            f"From gen {original_gen}, {nw['graph'].number_of_edges()} edges, {nw['fitness']:.3f} fitness\n"
+            f"Demand {nw['demand_coverage']:.3f}, "
+            f"Directness {nw['directness']:.3f}"
+        )
+
     plt.tight_layout()
     if save:
         plt.savefig(
@@ -489,5 +505,85 @@ def progress(result, budget=None, save=False, output_path="../results/plots/"):
 
     if save:
         _save(fig, output_path, "progress")
+    plt.show()
+    plt.close(fig)
+
+
+def metric_progress(
+    result,
+    budget=None,
+    x_max=500,
+    save=False,
+    output_path="../results/plots/",
+):
+    """
+    The best line for directness only considers networks with more edges than half the budget.
+    """
+    gens = result["generations"]
+    budget = result["budget"] if budget is None else budget
+    pop_ids = sorted(gens)
+
+    n_edges = lambda nw: nw["graph"].number_of_edges()
+    feasible = [
+        [nw for nw in gens[i].values() if n_edges(nw) <= budget] for i in pop_ids
+    ]
+
+    # label, getter, colour, best line filter
+    measures = [
+        ("Fitness", lambda nw: nw["fitness"], "C0", None),
+        ("Demand coverage", lambda nw: nw["demand_coverage"], "C1", None),
+        (
+            "Directness (best: > ½ budget edges)",
+            lambda nw: nw["directness"],
+            "C2",
+            lambda nw: n_edges(nw) > budget / 2,
+        ),
+        (
+            "Demand coverage per edge × 100",
+            lambda nw: 100 * nw["demand_coverage"] / max(n_edges(nw), 1),
+            "C4",
+            None,
+        ),
+    ]
+
+    fig, ax = plt.subplots(figsize=(6.5, 6.5))
+    for label, getter, colour, best_filter in measures:
+        best, med = [], []
+        for nws in feasible:
+            if not nws:  # no feasible network -> gap
+                best.append(np.nan)
+                med.append(np.nan)
+                continue
+            med.append(np.median([getter(nw) for nw in nws]))
+            best_pool = (
+                nws if best_filter is None else [nw for nw in nws if best_filter(nw)]
+            )
+            best.append(max(getter(nw) for nw in best_pool) if best_pool else np.nan)
+        best, med = np.array(best), np.array(med)
+
+        ax.fill_between(pop_ids, med, best, color=colour, alpha=0.2, lw=0)
+        ax.plot(pop_ids, best, color=colour, ls=":", lw=1.2)
+        ax.plot(pop_ids, med, color=colour, ls="-", lw=1.4)
+
+    ax.set_xlim(0, x_max)
+    ax.set_ylim(bottom=0)
+    ax.set_box_aspect(1)
+    ax.set_xlabel("Generation")
+    ax.set_ylabel("Value")
+    ax.set_title("GA progress for metrics (only networks within budget)")
+    ax.grid(True, alpha=0.2)
+    ax.spines[["top", "right"]].set_visible(False)
+
+    # Legend: colour = measure, line style = best / median
+    handles = [Line2D([0], [0], color=c, lw=2.4, label=l) for l, _, c, _ in measures]
+    handles += [
+        Line2D([0], [0], color="0.3", ls=":", lw=1.2, label="Best"),
+        Line2D([0], [0], color="0.3", ls="-", lw=1.4, label="Median"),
+    ]
+    ax.legend(handles=handles, frameon=False, loc="best")
+    fig.tight_layout()
+
+    if save:
+        _save(fig, output_path, "metric_progress")
     plt.show()
     plt.close(fig)

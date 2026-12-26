@@ -175,6 +175,7 @@ def _tournament_selection(
     Returns:
     Network ID of chosen network
     """
+    # TODO Don't allow replacement
     nw_candidates = [nw_ids[i] for i in rng.integers(len(nw_ids), size=tournament_size)]
     return max(nw_candidates, key=lambda nw_id: _rank(pop[nw_id], budget))
 
