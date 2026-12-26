@@ -64,6 +64,31 @@ print(f"Mutation probability: {mutation_probability}")
 print(f"Demand weight: {demand_weight}")
 print(f"Directness weight: {directness_weight}")
 
+# %%
+if budget == 150:
+    letter = "A"
+elif budget == 250:
+    letter = "B"
+elif budget == 107:
+    letter = "C"
+else:
+    letter = "X"
+
+if demand_weight == 0.8 and directness_weight == 0.2:
+    num = 1
+elif demand_weight == 0.7 and directness_weight == 0.3:
+    num = 2
+elif demand_weight == 0.6 and directness_weight == 0.4:
+    num = 3
+elif demand_weight == 0.5 and directness_weight == 0.5:
+    num = 4
+elif demand_weight == 0.4 and directness_weight == 0.6:
+    num = 5
+else:
+    num = 99
+
+config = f"{letter}{num}"
+
 # %% [markdown]
 # ## Plots
 
@@ -78,6 +103,7 @@ plot.scatter(
     "fitness",
     budget,
     save=True,
+    title=config,
     output_path=PLOT_PATH,
 )
 plot.scatter(
@@ -85,6 +111,7 @@ plot.scatter(
     "demand_coverage",
     budget,
     save=True,
+    title=config,
     output_path=PLOT_PATH,
 )
 plot.scatter(
@@ -92,6 +119,7 @@ plot.scatter(
     "directness",
     budget,
     save=True,
+    title=config,
     output_path=PLOT_PATH,
 )
 
@@ -103,6 +131,7 @@ front_networks = plot.tradeoff(
     result,
     budget,
     save=True,
+    title=config,
     output_path=PLOT_PATH,
 )
 
@@ -137,7 +166,7 @@ with open(f"{DATA_PATH}{filename}.json", "w") as json_file:
     json.dump(ga.pop_to_jsonable(best_networks), json_file, indent=4)
 
 # %%
-plot.metric_progress(result, save=True)
+plot.metric_progress(result, save=True, title=config)
 
 # %%
 best_gen, best_nw = sorted_fronts[0]  # (first generation seen, network dict)
@@ -148,6 +177,7 @@ plot.network(
     grid,
     save=True,
     original_gen=best_gen,
+    title=config,
     output_path=PLOT_PATH,
     filename="best_network",
 )
