@@ -34,7 +34,7 @@ import geopandas as gpd
 # %%
 N_POP: int = 200
 MAX_PATHS: int = 10
-MAX_NODES: int = 15
+MAX_NODES: int = 10
 SEED: int = 3581054352
 RNG: np.random.Generator = np.random.default_rng(seed=SEED)
 ROOT = "../"
@@ -71,7 +71,7 @@ start_pop = irsg.generate_population(
 print(start_pop)
 
 # %%
-filename = "start_population_medium"
+filename = "start_population_small"
 with open(f"{DATA_PATH}{filename}.json", "w") as json_file:
     json.dump(start_pop, json_file, indent=4)
 
@@ -82,6 +82,6 @@ plot.start_population(
     sampled_pop,
     seed_points,
     grid,
-    save=False,
+    save=True,
     output_path=PLOT_PATH,
 )
