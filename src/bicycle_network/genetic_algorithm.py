@@ -7,7 +7,6 @@ import bicycle_network.graph
 import networkx as nx
 from networkx.classes.graph import Graph
 from tqdm import tqdm
-import copy
 
 type Population = dict[int, Network]
 
@@ -614,19 +613,6 @@ def _distance_lookup(
         distances[u][v] = dist
         distances[v][u] = dist
     return distances
-
-
-def _copy_network(original: Network) -> Network:
-    new = copy.deepcopy(original)
-    assert id(new) != id(original)
-    assert id(new["graph"]) != id(original["graph"])
-    return new
-
-
-def _copy_pop(original: Population) -> Population:
-    new = copy.deepcopy(original)
-    assert id(new) != id(original)
-    return new
 
 
 def network_to_jsonable(nw: Network) -> dict:
