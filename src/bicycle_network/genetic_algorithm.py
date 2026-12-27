@@ -6,7 +6,7 @@ import bicycle_network.demand as dmnd
 import bicycle_network.graph
 import networkx as nx
 from networkx.classes.graph import Graph
-import copy
+from tqdm import tqdm
 
 type Population = dict[int, Network]
 
@@ -55,30 +55,29 @@ def run(
     gens: dict[int, Population] = {}
     gens[0] = pop
     i = 1
-    # assert id(pop) == id(start_pop)  # fails
-    while i <= iterations:  # or until some other convergence criteria
-        if elitism:
-            elites = _find_best_networks(pop, n_elites, budget)
-            children = _reproduction(pop, n - n_elites, tournament_size, budget, rng)
-        else:
-            elites = []
-            children = _reproduction(pop, n, tournament_size, budget, rng)
-        assert id(children) != id(pop)
-        mutated = _mutation(children, neighbours, grid, rng, mutation_probability)
-        assert id(mutated) != id(children)
-        evaluated = _evaluation(
-            mutated,
-            euclidean_distances,
-            demand_matrix,
-            demand_weight,
-            directness_weight,
-        )
-        assert id(evaluated) != id(mutated)
-        pop = dict(enumerate(elites + list(evaluated.values())))
-        gens[i] = pop
-        assert id(pop) != id(start_pop)
-        i = i + 1
-    run: Result = {
+    with tqdm(desc="GA iterations:", total=iterations) as pbar:
+        while i <= iterations:  # or until some other convergence criteria
+            if elitism:
+                elites = _find_best_networks(pop, n_elites, budget)
+                children = _reproduction(
+                    pop, n - n_elites, tournament_size, budget, rng
+                )
+            else:
+                elites = []
+                children = _reproduction(pop, n, tournament_size, budget, rng)
+            mutated = _mutation(children, neighbours, grid, rng, mutation_probability)
+            evaluated = _evaluation(
+                mutated,
+                euclidean_distances,
+                demand_matrix,
+                demand_weight,
+                directness_weight,
+            )
+            pop = dict(enumerate(elites + list(evaluated.values())))
+            gens[i] = pop
+            i = i + 1
+            pbar.update(1)
+    result: Result = {
         "iterations": iterations,
         "budget": budget,
         "elitism": elitism,
@@ -89,7 +88,7 @@ def run(
         "directness_weight": directness_weight,
         "generations": gens,
     }
-    return run
+    return result
 
 
 def _find_best_networks(pop: Population, n_elites: int, budget: int) -> List[Network]:
@@ -170,6 +169,7 @@ def _tournament_selection(
     Returns:
     Network ID of chosen network
     """
+    # TODO Don't allow replacement
     nw_candidates = [nw_ids[i] for i in rng.integers(len(nw_ids), size=tournament_size)]
     return max(nw_candidates, key=lambda nw_id: _rank(pop[nw_id], budget))
 
@@ -286,7 +286,7 @@ def _mutation(
     neighbours: dict[str, set[str]],
     grid: gdf,
     rng: np.random.Generator,
-    mutation_probability=0.3,
+    mutation_probability,
 ) -> Population:
     """
     Randomly mutates a random selection of networks in the population
@@ -359,22 +359,25 @@ def _mutate(
     Returns:
     A mutated version of the input network.
     """
-    assert nx.is_connected(nw["graph"])
-    count = _random_choice([1, 2, 3], rng)
+    count = _random_choice([1, 2, 3, 4], rng)
     for i in range(count):
-        action = _random_choice(["add", "remove", "replace", "remove_edge"], rng)
+        action = _random_choice(
+            ["add_edge", "remove_node", "replace_node", "replace_edge", "remove_edge"],
+            rng,
+        )
         match action:
-            case "add":
-                nw = _add_node(nw, neighbours, rng)
-            case "remove":
+            case "add_edge":
+                nw = _add_edge(nw, neighbours, rng)
+            case "remove_node":
                 nw = _remove_node(nw, rng)
-            case "replace":
+            case "replace_node":
                 nw = _replace_node(nw, neighbours, rng)
+            case "replace_edge":
+                nw = _replace_edge(nw, neighbours, rng)
             case "remove_edge":
                 nw = _remove_edge(nw, rng)
             case _:
                 raise NotImplementedError
-        assert nx.is_connected(nw["graph"])
     return nw
 
 
@@ -442,6 +445,29 @@ def _remove_node(nw: Network, rng: np.random.Generator) -> Network:
     return _create_network(mutated_graph)
 
 
+def _add_edge(
+    nw: Network, neighbour_lookup: dict[str, set[str]], rng: np.random.Generator
+) -> Network:
+    """
+    Adds an edge that doesn't already exist in the network, AND a node if the edge
+    connects to a neighbour not already in the network.
+    """
+    graph = nw["graph"]
+    nodes = set(graph)
+    pairs = sorted(
+        (original_node, neighbour_node)
+        for original_node in nodes
+        for neighbour_node in neighbour_lookup[original_node]
+    )
+    possible_edges = [(u, v) for (u, v) in pairs if not graph.has_edge(u, v)]
+    if not possible_edges:
+        return _add_node(nw, neighbour_lookup, rng)
+    u, v = _random_choice(possible_edges, rng)
+    mutated_graph = graph.copy()
+    mutated_graph.add_edge(u, v)
+    return _create_network(mutated_graph)
+
+
 def _remove_edge(nw: Network, rng: np.random.Generator) -> Network:
     """
     Removes an edge but no nodes.
@@ -489,7 +515,15 @@ def _replace_node(
 ) -> Network:
     """ """
     new_nw = _remove_node(nw, rng)
-    return _add_node(new_nw, neighbours, rng)
+    return _add_edge(new_nw, neighbours, rng)
+
+
+def _replace_edge(
+    nw: Network, neighbours: dict[str, set[str]], rng: np.random.Generator
+) -> Network:
+    """ """
+    new_nw = _remove_edge(nw, rng)
+    return _add_edge(new_nw, neighbours, rng)
 
 
 # EVALUATION HELPERS
@@ -581,19 +615,6 @@ def _distance_lookup(
     return distances
 
 
-def copy_network(original: Network) -> Network:
-    new = copy.deepcopy(original)
-    assert id(new) != id(original)
-    assert id(new["graph"]) != id(original["graph"])
-    return new
-
-
-def copy_pop(original: Population) -> Population:
-    new = copy.deepcopy(original)
-    assert id(new) != id(original)
-    return new
-
-
 def network_to_jsonable(nw: Network) -> dict:
     return {
         "fitness": float(nw["fitness"]),
@@ -601,6 +622,10 @@ def network_to_jsonable(nw: Network) -> dict:
         "directness": float(nw["directness"]),
         "graph": nx.node_link_data(nw["graph"], edges="edges"),
     }
+
+
+def pop_to_jsonable(pop: Population) -> dict:
+    return {str(nw_id): network_to_jsonable(nw) for nw_id, nw in pop.items()}
 
 
 def generations_to_jsonable(gens: Dict[int, Population]) -> dict:
