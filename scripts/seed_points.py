@@ -23,7 +23,7 @@
 # %autoreload 2
 
 # %%
-from bicycle_network import hex, demand
+from bicycle_network import hex, demand, plot
 import numpy as np
 import matplotlib.pyplot as plt
 
@@ -100,29 +100,6 @@ demand_matrix = demand.create_matrix(test_pairs, test_demand)
 print(demand_matrix.info())
 demand_matrix.head()
 
-# %%
-fig, (ax_hist, ax_map) = plt.subplots(
-    1,
-    2,
-    figsize=(16, 8),
-)
-
-count, bins, _ = ax_hist.hist(test_demand, 15, density=True)
-ax_hist.plot(bins, np.ones_like(bins), linewidth=2, color="r")
-ax_hist.set_title("Demand distribution")
-
-grid.boundary.plot(ax=ax_map, color="black", zorder=0, lw=0.5)
-demand_matrix.plot(
-    ax=ax_map,
-    lw=demand_matrix.demand_share * 2000,
-    alpha=0.2,
-)
-ax_map.set_axis_off()
-ax_map.set_title("Pairwise demand")
-
-plt.tight_layout()
-plt.show()
-
 # %% [markdown]
 # ### Aggregate demand per seed point
 
@@ -151,6 +128,37 @@ seed_points.head()
 seed_points[["total_demand", "demand_share"]].describe()
 
 # %%
+# Top 0.5 % of pairs by demand share
+plot.top_pairs(grid, seed_points, demand_matrix, save=True)
+
+
+# %%
+fig, (ax_hist, ax_map) = plt.subplots(
+    1,
+    2,
+    figsize=(16, 8),
+)
+
+count, bins, _ = ax_hist.hist(test_demand, 15, density=True)
+ax_hist.plot(bins, np.ones_like(bins), linewidth=2, color="r")
+ax_hist.set_title("Demand distribution")
+
+grid.boundary.plot(ax=ax_map, color="black", zorder=0, lw=0.5)
+demand_matrix.plot(
+    ax=ax_map,
+    lw=demand_matrix.demand_share * 2000,
+    alpha=0.3,
+)
+ax_map.set_axis_off()
+ax_map.set_title("Pairwise demand")
+
+plt.tight_layout()
+plt.show()
+
+# %%
+
+
+# %%
 fig, axes = plt.subplots(1, 2, figsize=(16, 8))
 seed_points.plot(ax=axes[0], column="total_demand", cmap="Blues", legend=True)
 axes[0].set_axis_off()
@@ -161,6 +169,9 @@ axes[1].set_title("Demand share")
 fig.suptitle("Demand distribution per hexagon", fontsize=16)
 plt.tight_layout()
 plt.show()
+
+# %%
+plot.demand_per_hex(grid, seed_points, save=True)
 
 # %% [markdown]
 # ## Initial Route Set Generation (IRSG)
