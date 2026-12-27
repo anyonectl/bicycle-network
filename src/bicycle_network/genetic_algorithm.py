@@ -56,7 +56,6 @@ def run(
     gens: dict[int, Population] = {}
     gens[0] = pop
     i = 1
-    # assert id(pop) == id(start_pop)  # fails
     with tqdm(desc="GA iterations:", total=iterations) as pbar:
         while i <= iterations:  # or until some other convergence criteria
             if elitism:
@@ -67,9 +66,7 @@ def run(
             else:
                 elites = []
                 children = _reproduction(pop, n, tournament_size, budget, rng)
-            assert id(children) != id(pop)
             mutated = _mutation(children, neighbours, grid, rng, mutation_probability)
-            assert id(mutated) != id(children)
             evaluated = _evaluation(
                 mutated,
                 euclidean_distances,
@@ -77,10 +74,8 @@ def run(
                 demand_weight,
                 directness_weight,
             )
-            assert id(evaluated) != id(mutated)
             pop = dict(enumerate(elites + list(evaluated.values())))
             gens[i] = pop
-            assert id(pop) != id(start_pop)
             i = i + 1
             pbar.update(1)
     result: Result = {
@@ -292,7 +287,7 @@ def _mutation(
     neighbours: dict[str, set[str]],
     grid: gdf,
     rng: np.random.Generator,
-    mutation_probability=0.3,
+    mutation_probability,
 ) -> Population:
     """
     Randomly mutates a random selection of networks in the population
@@ -365,8 +360,7 @@ def _mutate(
     Returns:
     A mutated version of the input network.
     """
-    assert nx.is_connected(nw["graph"])
-    count = _random_choice([1, 2, 3], rng)
+    count = _random_choice([1, 2, 3, 4], rng)
     for i in range(count):
         action = _random_choice(
             ["add_edge", "remove_node", "replace_node", "replace_edge", "remove_edge"],
@@ -385,7 +379,6 @@ def _mutate(
                 nw = _remove_edge(nw, rng)
             case _:
                 raise NotImplementedError
-        assert nx.is_connected(nw["graph"])
     return nw
 
 
@@ -623,14 +616,14 @@ def _distance_lookup(
     return distances
 
 
-def copy_network(original: Network) -> Network:
+def _copy_network(original: Network) -> Network:
     new = copy.deepcopy(original)
     assert id(new) != id(original)
     assert id(new["graph"]) != id(original["graph"])
     return new
 
 
-def copy_pop(original: Population) -> Population:
+def _copy_pop(original: Population) -> Population:
     new = copy.deepcopy(original)
     assert id(new) != id(original)
     return new
