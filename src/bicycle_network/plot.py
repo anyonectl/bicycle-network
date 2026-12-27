@@ -7,6 +7,7 @@ from matplotlib import pyplot as plt
 from matplotlib import colormaps as mplcm
 from matplotlib.colors import Normalize
 from geopandas import GeoDataFrame as gdf
+from geopandas import GeoSeries
 from shapely import LineString
 from datetime import datetime as dt
 import networkx as nx
@@ -14,14 +15,8 @@ import networkx as nx
 mpl.rcParams.update(
     {
         "font.family": "serif",
-        "font.serif": ["Libertinus Serif"],
         "font.size": 10,
-        "mathtext.fontset": "custom",
-        "mathtext.rm": "Libertinus Serif",
-        "mathtext.it": "Libertinus Serif:italic",
         "axes.linewidth": 0.6,
-        "xtick.direction": "in",
-        "ytick.direction": "in",
         "grid.linestyle": "-",
         "grid.alpha": 0.3,
         "pdf.fonttype": 42,
@@ -41,15 +36,33 @@ def current_time() -> str:
 
 def _save(fig, output_path, name, format="png"):
     if format == "png":
-        fig.savefig(f"{output_path}{name}_{current_time()}.png", dpi=300)
+        fig.savefig(
+            f"{output_path}{name}_{current_time()}.png", dpi=300, transparent=True
+        )
     else:
-        fig.savefig(f"{output_path}{name}_{current_time()}.{format}")
+        fig.savefig(f"{output_path}{name}_{current_time()}.{format}", transparent=True)
+
+
+def _save_pop(fig, output_path, name, format="png"):
+    if format == "png":
+        fig.savefig(
+            f"{output_path}{name}_{current_time()}.png",
+            bbox_inches="tight",
+            dpi=300,
+            transparent=True,
+        )
+    else:
+        fig.savefig(
+            f"{output_path}{name}_{current_time()}.{format}",
+            bbox_inches="tight",
+            transparent=True,
+        )
 
 
 AXIS_LIMITS = {
-    "tradeoff": {"x": (0, 0.95), "y": (0, 1.0)},
+    "tradeoff": {"x": (0, 1.0), "y": (0, 1.0)},
     "scatter": {"x": (0, 449), "y": (0, 1.0)},
-    "metric_progress": {"x": (0, 500), "y": (0, 1.0)},
+    "metric_progress": {"x": (0, 600), "y": (0, 1.0)},
 }
 
 
@@ -58,6 +71,75 @@ def _set_limits(ax, plot_key):
     ax.set_xlim(lim["x"])
     ax.set_ylim(lim["y"])
     ax.margins(0)
+
+
+def demand_per_hex(grid, seed_points, save=False, output_path="../results/plots/"):
+    total_demand = seed_points["total_demand"]
+    seed_points["total_demand_norm"] = (total_demand - total_demand.min()) / (
+        total_demand.max() - total_demand.min()
+    )
+
+    fig, ax = plt.subplots(figsize=(6, 6))
+    edges = GeoSeries([grid.boundary.union_all()], crs=grid.crs)
+    edges.plot(ax=ax, color="lightgrey", zorder=1, lw=0.5)
+    seed_points.plot(
+        ax=ax,
+        column="total_demand_norm",
+        cmap="Blues",
+        vmin=0,
+        vmax=1,
+        zorder=0,
+        legend=True,
+    )
+    grid["centroid"].plot(ax=ax, color="black", zorder=2, markersize=2, alpha=0.8)
+    ax.set_axis_off()
+    # ax.set_title("Accumulated demand per seed point")
+    plt.tight_layout()
+    if save:
+        name = "demand_per_hex"
+        _save_pop(fig, f"{output_path}pdf/", name, format="pdf")
+        _save_pop(fig, f"{output_path}svg/", name, format="svg")
+        _save_pop(fig, f"{output_path}png/", name, format="png")
+    plt.show()
+    plt.close()
+
+
+def top_pairs(
+    grid, seed_points, demand_matrix, save=False, output_path="../results/plots/"
+):
+    n_top = int(round(0.005 * len(demand_matrix)))
+    top = demand_matrix.nlargest(n_top, "demand_share")
+    top_ids = set(top["u"]) | set(top["v"])
+    top_seeds = seed_points[seed_points["id"].isin(top_ids)]
+    d = top["demand_share"]
+    min_w, max_w = 0.5, 7.0
+    widths = min_w + (max_w - min_w) * (d - d.min()) / (d.max() - d.min())
+    segments = [np.asarray(geom.coords) for geom in top.geometry]
+    edges = GeoSeries([grid.boundary.union_all()], crs=grid.crs)
+
+    fig, ax = plt.subplots(figsize=(6, 6))
+    edges.plot(ax=ax, color="grey", zorder=0, lw=0.5)
+    top_seeds["centroid"].plot(ax=ax, color="black", zorder=1, markersize=2, alpha=0.8)
+    lc = LineCollection(
+        segments,
+        linewidths=widths.to_numpy(),
+        colors="tab:blue",
+        alpha=0.3,
+        capstyle="round",
+    )
+    ax.add_collection(lc)
+    ax.autoscale_view()
+    ax.set_aspect("equal")
+    ax.set_axis_off()
+    # ax.set_title("Top 0.5 % seed point pairs by demand")
+    plt.tight_layout()
+    if save:
+        name = "top_pairs"
+        _save_pop(fig, f"{output_path}pdf/", name, format="pdf")
+        _save_pop(fig, f"{output_path}svg/", name, format="svg")
+        _save_pop(fig, f"{output_path}png/", name, format="png")
+    plt.show()
+    plt.close()
 
 
 def plot_population_gdf(
@@ -117,20 +199,25 @@ def start_population(
     filename="start_population",
 ):
     n_pop = len(pop)
-    n_cols = 4
+    n_cols = 2
     n_rows = ceil(n_pop / n_cols)
-    fig, axes = plt.subplots(n_rows, n_cols, figsize=(5 * n_cols, 5 * n_rows))
-    axes = np.array(axes).ravel() if n_pop > 1 else np.array([axes])
-    cmap = mplcm.get_cmap("tab10")
-    id_to_centroid = seed_points.set_index("id")["geometry"].to_dict()
     xmin, ymin, xmax, ymax = grid.total_bounds
+    aspect = (xmax - xmin) / (ymax - ymin)
+    pad = 0.02 * max(xmax - xmin, ymax - ymin)
+    cell_h = 5
+    cell_w = cell_h * aspect
+    fig, axes = plt.subplots(
+        n_rows, n_cols, figsize=(cell_w * n_cols, cell_h * n_rows + 0.5)
+    )
+    axes = np.array(axes).ravel() if n_pop > 1 else np.array([axes])
+    cmap = plt.get_cmap("tab10")
+    id_to_centroid = seed_points.set_index("id")["geometry"].to_dict()
 
     for i, (nw_id, nw) in enumerate(pop.items()):
         ax = axes[i]
-        fitness = nw["fitness"]
         path_ids = list(nw["paths"].keys())
         colors = cmap(np.linspace(0, 1, len(path_ids)))
-        grid.boundary.plot(ax=ax, color="grey", lw=1)
+        grid.boundary.plot(ax=ax, color="lightgrey", lw=1, clip_on=False)
         seed_points["geometry"].plot(ax=ax, color="black", markersize=1)
 
         for j, (path_id, path) in enumerate(nw["paths"].items()):
@@ -146,19 +233,19 @@ def start_population(
         ax.set_ylim(ymin, ymax)
         ax.set_aspect("equal", adjustable="box")
         # ax.legend()
-        ax.set_title(f"Network {nw_id}, fitness: {fitness:.4f} %")
+        # ax.set_title(f"Network {nw_id}, fitness: {fitness:.4f} %")
         ax.set_axis_off()
 
     for ax in axes[n_pop:]:
         ax.set_axis_off()
 
-    fig.suptitle("Start population", fontsize=16)
+    # fig.suptitle("Sample networks from initial population", fontsize=16)
     plt.tight_layout()
     if save:
         name = f"{filename}"
-        _save(fig, f"{output_path}pdf/", name, format="pdf")
-        _save(fig, f"{output_path}svg/", name, format="svg")
-        _save(fig, f"{output_path}png/", name, format="png")
+        _save_pop(fig, f"{output_path}pdf/", name, format="pdf")
+        _save_pop(fig, f"{output_path}svg/", name, format="svg")
+        _save_pop(fig, f"{output_path}png/", name, format="png")
     plt.show()
     plt.close()
 
@@ -201,7 +288,7 @@ def network(
     output_path="../results/plots/",
     filename="network",
 ):
-    fig, ax = plt.subplots(1, 1, figsize=(6, 6))
+    fig, ax = plt.subplots(1, 1, figsize=(8, 8))
     ax.set_box_aspect(1)
     _draw_network(ax, nw["graph"], seed_points, grid)
     ax.set_title(
@@ -209,14 +296,14 @@ def network(
         f"{nw['graph'].number_of_edges()} edges"
     )
 
-    if title:
-        ax.set_title(title)
-    else:
-        ax.set_title(
-            f"From gen {original_gen}, {nw['graph'].number_of_edges()} edges, {nw['fitness']:.4f} fitness\n"
-            f"Demand {nw['demand_coverage']:.4f}, "
-            f"Directness {nw['directness']:.4f}"
-        )
+    # if title:
+    #     ax.set_title(title)
+    # else:
+    ax.set_title(
+        f"From gen {original_gen}, {nw['graph'].number_of_edges()} edges, {nw['fitness']:.4f} fitness\n"
+        f"Demand {nw['demand_coverage']:.4f}, "
+        f"Directness {nw['directness']:.4f}"
+    )
     # if original_gen is None:
     #     ax.set_title(
     #         f"{nw['graph'].number_of_edges()} edges, {nw['fitness']:.3f} fitness\n"
@@ -295,7 +382,7 @@ def scatter(
             ylabel = "Directness"
         case _:
             raise NotImplementedError
-    fig, ax = plt.subplots(figsize=(6, 6))
+    fig, ax = plt.subplots(figsize=(8, 8))
     ax.set_box_aspect(1)
     for pop in pop_ids:
         networks = list(gens[pop].values())
@@ -330,8 +417,8 @@ def scatter(
     _set_limits(ax, "scatter")
     ax.set_xlabel("Number of edges")
     ax.set_ylabel(ylabel)
-    ax.set_title(f"{title}: {measure} vs. number of edges")
-    ax.grid(True, alpha=0.2)
+    ax.set_title(f"{title}: {ylabel} versus number of edges")
+    ax.grid(False, alpha=0.2)
     ax.spines[["top", "right"]].set_visible(False)
 
     if save:
@@ -391,7 +478,7 @@ def tradeoff(
             else:
                 feasible.append((g, nw))
 
-    fig, ax = plt.subplots(figsize=(6, 6))
+    fig, ax = plt.subplots(figsize=(8, 8))
     ax.set_box_aspect(1)
     cmap = mplcm["viridis"]
     norm = Normalize(vmin=pop_ids[0], vmax=pop_ids[-1])
@@ -468,7 +555,7 @@ def tradeoff(
             ls=":",
             zorder=3,
             clip_on=False,
-            label=f"Equal fitness ({score[b]:.3f})",
+            label=f"Equal fitness ({score[b]:.4f})",
         )
         ax.scatter(
             x[b],
@@ -494,7 +581,7 @@ def tradeoff(
         if title
         else "Tradeoff between objectives"
     )
-    ax.grid(True, alpha=0.2)
+    ax.grid(False, alpha=0.2)
     ax.spines[["top", "right"]].set_visible(False)
     if save:
         _save(fig, f"{output_path}pdf/", "tradeoff", format="pdf")
@@ -556,9 +643,7 @@ def metric_progress(
     title="",
     output_path="../results/plots/",
 ):
-    """
-    The best line for directness only considers networks with more edges than half the budget.
-    """
+
     gens = result["generations"]
     budget = result["budget"] if budget is None else budget
     pop_ids = sorted(gens)
@@ -568,59 +653,52 @@ def metric_progress(
         [nw for nw in gens[i].values() if n_edges(nw) <= budget] for i in pop_ids
     ]
 
-    # label, getter, colour, best line filter
+    # label, getter, colour, whether to draw IQR
     measures = [
-        ("Fitness", lambda nw: nw["fitness"], "C0", None),
-        ("Demand coverage", lambda nw: nw["demand_coverage"], "C1", None),
-        (
-            "Directness (best: > ½ budget edges)",
-            lambda nw: nw["directness"],
-            "C2",
-            lambda nw: n_edges(nw) > budget / 2,
-        ),
+        ("Fitness", lambda nw: nw["fitness"], "C0", False),
+        ("Demand coverage", lambda nw: nw["demand_coverage"], "C1", False),
+        ("Directness", lambda nw: nw["directness"], "C2", True),
         (
             "Demand coverage per edge × 100",
             lambda nw: 100 * nw["demand_coverage"] / max(n_edges(nw), 1),
             "C4",
-            None,
+            False,
         ),
     ]
 
-    fig, ax = plt.subplots(figsize=(6, 6))
+    fig, ax = plt.subplots(figsize=(8, 8))
     ax.set_box_aspect(1)
-    for label, getter, colour, best_filter in measures:
-        best, med = [], []
-        for nws in feasible:
-            if not nws:  # no feasible network -> gap
-                best.append(np.nan)
-                med.append(np.nan)
-                continue
-            med.append(np.median([getter(nw) for nw in nws]))
-            best_pool = (
-                nws if best_filter is None else [nw for nw in nws if best_filter(nw)]
-            )
-            best.append(max(getter(nw) for nw in best_pool) if best_pool else np.nan)
-        best, med = np.array(best), np.array(med)
+    for label, getter, colour, show_iqr in measures:
+        values = [[getter(nw) for nw in nws] for nws in feasible]
+        med = np.array([np.median(v) if v else np.nan for v in values])
+        ax.plot(pop_ids, med, color=colour, ls="-", lw=3.0, clip_on=False)
+        if show_iqr:
+            q75 = np.array([np.percentile(v, 75) if v else np.nan for v in values])
+            q25 = np.array([np.percentile(v, 25) if v else np.nan for v in values])
+            ax.plot(pop_ids, q75, color=colour, ls="--", lw=1.0, clip_on=False)
+            ax.plot(pop_ids, q25, color=colour, ls=":", lw=1.0, clip_on=False)
 
-        ax.fill_between(
-            pop_ids, med, best, color=colour, alpha=0.2, lw=0, clip_on=False
-        )
-        ax.plot(pop_ids, best, color=colour, ls=":", lw=1.2, clip_on=False)
-        ax.plot(pop_ids, med, color=colour, ls="-", lw=1.4, clip_on=False)
+        # ax.fill_between(
+        #     pop_ids, med, best, color=colour, alpha=0.2, lw=0, clip_on=False
+        # )
+        # ax.plot(pop_ids, best, color=colour, ls=":", lw=1.2, clip_on=False)
 
     _set_limits(ax, "metric_progress")
-    ax.set_box_aspect(1)
     ax.set_xlabel("Generation")
-    ax.set_ylabel("Value")
-    ax.set_title(f"{title}: Objective progression during GA")
-    ax.grid(True, alpha=0.2)
+    ax.set_title(title)
+    ax.grid(False, alpha=0.2)
     ax.spines[["top", "right"]].set_visible(False)
 
-    # Legend: colour = measure, line style = best / median
+    # Legend: colour = measure, line style = median/quartiles
     handles = [Line2D([0], [0], color=c, lw=2.4, label=l) for l, _, c, _ in measures]
     handles += [
-        Line2D([0], [0], color="0.3", ls=":", lw=1.2, label="Best"),
-        Line2D([0], [0], color="0.3", ls="-", lw=1.4, label="Median"),
+        Line2D([0], [0], color="0.3", ls="-", lw=1.8, label="Median"),
+        Line2D(
+            [0], [0], color="0.3", ls="--", lw=1.0, label="75th percentile (directness)"
+        ),
+        Line2D(
+            [0], [0], color="0.3", ls=":", lw=1.0, label="25th percentile (directness)"
+        ),
     ]
     ax.legend(handles=handles, frameon=False, loc="best")
 
