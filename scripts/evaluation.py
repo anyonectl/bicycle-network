@@ -28,7 +28,8 @@ import geopandas as gpd
 ROOT = "../results/"
 PLOT_PATH = ROOT + "plots/"
 DATA_PATH = ROOT + "network-data/"
-GEN_FILE = f"{DATA_PATH}ga_result_n200_ite500_bdg250_demw05_dirw05.json"
+INITIAL_POP_FILE = f"{DATA_PATH}start_population_medium_n200_261127.json"
+GEN_FILE = f"{DATA_PATH}ga_result_n200_ite500_bdg150_demw08_dirw02.json"
 GRID_FILE = f"{DATA_PATH}grid.geojson"
 SEED_POINTS_FILE = f"{DATA_PATH}seed_points.geojson"
 
@@ -181,3 +182,33 @@ plot.network(
     output_path=PLOT_PATH,
     filename="best_network",
 )
+
+# %%
+with open(INITIAL_POP_FILE, "r") as fp:
+    start_pop = json.load(fp)
+
+start_pop = {
+    int(k): {**v, "paths": {int(pk): pv for pk, pv in v["paths"].items()}}
+    for k, v in start_pop.items()
+}
+
+# %%
+import numpy as np
+
+SEED: int = 3581054352
+RNG: np.random.Generator = np.random.default_rng(seed=SEED)
+
+# %%
+selected_networks = RNG.choice(list(start_pop), size=20, replace=False)
+
+# %%
+sampled_pop = {0: start_pop[0], 80: start_pop[80], 90: start_pop[90], 10: start_pop[10]}
+plot.start_population(
+    sampled_pop,
+    seed_points,
+    grid,
+    save=True,
+    output_path=PLOT_PATH,
+)
+
+# %%
